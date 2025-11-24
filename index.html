@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tugas 3 - SITTA (Vue.js)</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <!-- Vue 2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>SITTA - Pemesanan Bahan Ajar (Tugas Praktik 3)</h1>
+      <nav>
+        <button @click="tab='stok'">Stok</button>
+        <button @click="tab='tracking'">Tracking DO</button>
+        <button @click="tab='order'">Order</button>
+      </nav>
+    </header>
+
+    <main>
+      <section v-show="tab==='stok'">
+        <ba-stock-table :data-source="dataSource"></ba-stock-table>
+      </section>
+
+      <section v-show="tab==='tracking'">
+        <do-tracking :data-source="dataSource"></do-tracking>
+      </section>
+
+      <section v-show="tab==='order'">
+        <order-form-inner :paket="paket" :pengiriman-list="pengirimanList"></order-form-inner>
+      </section>
+    </main>
+  </div>
+
+  <!-- templates -->
+  <script type="text/x-template" id="tpl-stock">
+    <div class="card">
+      <h2>Daftar Stok</h2>
+
+      <div class="controls">
+        <label>Filter UT-daerah:
+          <select v-model="filters.upbjj" @change="onUpbjjChange">
+            <option value="">-- Semua --</option>
+            <option v-for="u in upbjjList" :key="u" :value="u">{{u}}</option>
+          </select>
+        </label>
+
+        <label v-if="filters.upbjj">Kategori:
+          <select v-model="filters.kategori">
+            <option value="">-- Semua --</option>
+            <option v-for="k in kategoriList" :key="k" :value="k">{{k}}</option>
+          </select>
+        </label>
+
+        <label>Show:
+          <select v-model="filters.special">
+            <option value="">Semua</option>
+            <option value="below">Stok &lt; Safety</option>
+            <option value="zero">Stok = 0</option>
+          </select>
+        </label>
+
+        <label>Sort:
+          <select v-model="sortBy">
+            <option value="judul">Judul</option>
+            <option value="qty">Qty</option>
+            <option value="harga">Harga</option>
+          </select>
+        </label>
+
+        <button @click="resetFilters">Reset</button>
+      </div>
+
+      <div class="add-form">
+        <h3>Tambah / Edit Bahan Ajar</h3>
+        <input placeholder="kode" v-model="form.kode" @keyup.enter="save"/>
+        <input placeholder="judul" v-model="form.judul" @keyup.enter="save"/>
+        <select v-model="form.kategori">
+          <option v-for="k in kategoriList" :key="k">{{k}}</option>
+        </select>
+        <select v-model="form.upbjj">
+          <option v-for="u in upbjjList" :key="u">{{u}}</option>
+        </select>
+        <input placeholder="lokasiRak" v-model="form.lokasiRak" @keyup.enter="save"/>
+        <input placeholder="harga" v-model.number="form.harga" @keyup.enter="save"/>
+        <input placeholder="qty" v-model.number="form.qty" @keyup.enter="save"/>
+        <input placeholder="safety" v-model.number="form.safety" @keyup.enter="save"/>
+        <input placeholder="catatanHTML" v-model="form.catatanHTML" @keyup.enter="save"/>
+        <button @click="save">Simpan</button>
+        <button @click="clearForm">Batal</button>
+      </div>
+
+      <table class="stock-table">
+        <thead>
+          <tr>
+            <th>Kode</th><th>Judul</th><th>Kategori</th><th>UT</th><th>Rak</th><th>Harga</th><th>Qty</th><th>Safety</th><th>Status</th><th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(s, idx) in filteredSorted" :key="s.kode">
+            <td>{{s.kode}}</td>
+            <td>{{s.judul}}</td>
+            <td>{{s.kategori}}</td>
+            <td>{{s.upbjj}}</td>
+            <td>{{s.lokasiRak}}</td>
+            <td v-text="formatCurrency(s.harga)"></td>
+            <td v-text="formatQty(s.qty)"></td>
+            <td v-text="formatQty(s.safety)"></td>
+            <td>
+              <status-badge :qty="s.qty" :safety="s.safety" :catatan="s.catatanHTML"></status-badge>
+            </td>
+            <td>
+              <button @click="editFromGlobal(s.kode)">Edit</button>
+              <button @click="confirmDelete(s.kode)">Delete</button>
+            </td>
+          </tr>
+          <tr v-if="filteredSorted.length===0"><td colspan="10">Tidak ada data</td></tr>
+        </tbody>
+      </table>
+
+      <!-- modal -->
+      <app-modal v-if="showConfirm" @close="showConfirm=false">
+        <h3>Konfirmasi Hapus</h3>
+        <p>Hapus data {{ toDelete.kode }} - {{ toDelete.judul }} ?</p>
+        <button @click="doDelete">Ya, Hapus</button>
+        <button @click="showConfirm=false">Batal</button>
+      </app-modal>
+    </div>
+  </script>
+
+  <script type="text/x-template" id="tpl-tracking">
+    <div class="card">
+      <h2>Tracking Delivery Order</h2>
+      <div class="controls">
+        <input placeholder="Cari Nomor DO atau NIM" v-model="q" @keyup.enter="search" @keyup.esc="clearSearch"/>
+        <button @click="search">Cari</button>
+        <button @click="clearSearch">Reset</button>
+      </div>
+
+      <div class="add-form">
+        <h3>Tambah DO</h3>
+        <input placeholder="NIM" v-model="form.nim"/>
+        <input placeholder="Nama" v-model="form.nama"/>
+        <select v-model="form.ekspedisi">
+          <option v-for="p in pengirimanList" :value="p.nama" :key="p.kode">{{p.nama}}</option>
+        </select>
+        <select v-model="form.paket" @change="onPaketChange">
+          <option value="">-- Pilih paket --</option>
+          <option v-for="pk in paket" :value="pk.kode" :key="pk.kode">{{pk.kode}} - {{pk.nama}}</option>
+        </select>
+        <div v-if="selectedPaket">
+          <p>Isi paket: <span v-for="i in selectedPaket.isi" :key="i">{{i}} </span></p>
+          <p>Total: <strong v-text="formatCurrency(selectedPaket.harga)"></strong></p>
+        </div>
+        <input type="date" v-model="form.tanggalKirim"/>
+        <button @click="addDO">Tambah DO</button>
+      </div>
+
+      <div class="results">
+        <div v-for="(entry, id) in list" :key="id" class="do-card">
+          <h4>{{id}} - {{entry.nama}}</h4>
+          <p>NIM: {{entry.nim}} | Ekspedisi: {{entry.ekspedisi}} | Tanggal: {{formatDate(entry.tanggalKirim)}}</p>
+          <p>Total: <span v-text="formatCurrency(entry.total)"></span></p>
+          <ul>
+            <li v-for="p in entry.perjalanan" :key="p.waktu">{{p.waktu}} - {{p.keterangan}}</li>
+          </ul>
+          <div class="add-progress">
+            <input v-model="progressText[id]" placeholder="Keterangan progress"/>
+            <button @click="addProgress(id)">Tambah Progress</button>
+          </div>
+        </div>
+        <div v-if="Object.keys(list).length===0">Tidak ada DO</div>
+      </div>
+    </div>
+  </script>
+
+  <script type="text/x-template" id="tpl-order">
+    <div class="card">
+      <h2>Form Pemesanan</h2>
+      <div class="add-form">
+        <label>Nama: <input v-model="nama" /></label>
+        <label>NIM: <input v-model="nim" /></label>
+        <label>Paket:
+          <select v-model="selected">
+            <option v-for="p in paket" :value="p.kode" :key="p.kode">{{p.nama}}</option>
+          </select>
+        </label>
+        <label>Ekspedisi:
+          <select v-model="ekspedisi">
+            <option v-for="p in pengirimanList" :value="p.nama" :key="p.kode">{{p.nama}}</option>
+          </select>
+        </label>
+        <button @click="submit">Kirim Order</button>
+      </div>
+    </div>
+  </script>
+
+  <!-- components -->
+  <script src="js/components/status-badge.js"></script>
+  <script src="js/components/app-modal.js"></script>
+  <script src="js/components/stock-table.js"></script>
+  <script src="js/components/do-tracking.js"></script>
+  <script src="js/components/order-form.js"></script>
+
+  <!-- services -->
+  <script src="js/services/api.js"></script>
+
+  <!-- app -->
+  <script src="js/app.js"></script>
+</body>
+</html>

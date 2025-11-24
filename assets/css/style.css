@@ -1,0 +1,15 @@
+body{font-family:Arial,Helvetica,sans-serif;margin:16px}
+header{display:flex;align-items:center;justify-content:space-between}
+nav button{margin:0 6px;padding:6px 10px}
+.card{border:1px solid #ddd;padding:12px;margin-top:12px;border-radius:6px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.stock-table{width:100%;border-collapse:collapse}
+.stock-table th,.stock-table td{border:1px solid #eee;padding:6px;text-align:left}
+.do-card{border:1px dashed #ccc;padding:8px;margin:8px 0}
+.add-form{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.add-form input,.add-form select{padding:6px}
+.status-aman{color:green;font-weight:bold}
+.status-menipis{color:orange;font-weight:bold}
+.status-kosong{color:red;font-weight:bold}
+.modal-backdrop{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center}
+.modal{background:#fff;padding:12px;border-radius:8px;max-width:400px;width:90%}
